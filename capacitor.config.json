@@ -1,0 +1,6 @@
+{
+  "appId": "com.carscope.app",
+  "appName": "Carscope",
+  "webDir": "www",
+  "android": { "allowMixedContent": false }
+}

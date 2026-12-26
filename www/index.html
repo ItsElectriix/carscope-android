@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Carscope</title>
+<meta name="claude:search" content="Snap a photo of any car to see its model, horsepower, 0-60 time, top speed and current used and new prices, with links to the sources.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0b0d">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0b0d;--card:#151517;--card2:#1f1f24;--line:rgba(255,255,255,.08);--text:#f4f4f6;--dim:#9b9ba4;--pink:#d8408c;--v1:#5b46d9;--v2:#b04fc8;--gold:#e8b24a}
+*,*::before,*::after{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;height:100dvh;margin:0;background:var(--bg);color:var(--text);font-family:'Roboto',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+h1,h2,p{margin:0}
+.hide{display:none!important}
+input[type=file]{display:none}
+#app{position:relative;height:100%;height:100dvh;overflow:hidden}
+
+/* screens */
+.screen{position:absolute;inset:0;overflow-y:auto;padding:calc(16px + env(safe-area-inset-top,0)) 20px calc(124px + env(safe-area-inset-bottom,0));display:none}
+.screen>*{max-width:520px;margin-left:auto;margin-right:auto}
+#app[data-view=home] #home,#app[data-view=garage] #garage{display:block}
+.top{display:flex;justify-content:space-between;align-items:center;height:56px;margin-bottom:12px}
+.brand{display:flex;align-items:center;gap:14px}
+.logo{width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,var(--v1),var(--v2));display:grid;place-items:center}
+.logo svg{width:28px;height:28px;fill:#fff}
+.word{font-weight:500;font-size:25px;letter-spacing:.2em}
+.icon{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:#b9b9c2}
+.icon svg{width:30px;height:30px;fill:currentColor}
+
+/* hero */
+.hero{background:var(--card);border-radius:30px;overflow:hidden;padding-bottom:22px}
+.heroimg{position:relative;aspect-ratio:2.2/1;border-radius:30px;overflow:hidden;background:#111}
+.heroimg svg.scene{position:absolute;inset:0;width:100%;height:100%;display:block}
+#heroPhoto{position:absolute;inset:0;background-size:cover;background-position:center;display:none}
+#heroPhoto.on{display:block}
+.heroimg::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(0,0,0,.05),rgba(0,0,0,.35))}
+.hb{position:absolute;z-index:2;width:28px;height:28px;border:3px solid #fff}
+.hb.tl{left:16%;top:15%;border-right:0;border-bottom:0;border-radius:14px 0 0 0}
+.hb.tr{right:7%;top:15%;border-left:0;border-bottom:0;border-radius:0 14px 0 0}
+.hb.bl{left:16%;bottom:15%;border-right:0;border-top:0;border-radius:0 0 0 14px}
+.hb.br{right:7%;bottom:15%;border-left:0;border-top:0;border-radius:0 0 14px 0}
+.hline{position:absolute;z-index:2;top:15%;bottom:15%;left:20%;width:3px;border-radius:2px;background:linear-gradient(#e24c97,#b14fcc);box-shadow:0 0 14px var(--pink);animation:hl 4.5s ease-in-out infinite alternate}
+.hline::before{content:"";position:absolute;right:3px;top:0;bottom:0;width:90px;background:linear-gradient(90deg,transparent,rgba(216,64,140,.38))}
+@keyframes hl{to{left:78%}}
+@media (prefers-reduced-motion:reduce){.hline{animation:none;left:66%}}
+.herobody{padding:0 22px}
+.herobody h1{font-size:30px;font-weight:500;margin:24px 0 18px;letter-spacing:-.01em}
+.pink{height:58px;border-radius:29px;background:var(--pink);color:#fff;font-weight:500;font-size:20px;display:flex;align-items:center;justify-content:center;gap:12px;width:100%}
+.pink svg{width:28px;height:28px;fill:#fff}
+.pink:active{filter:brightness(.92)}
+.count{margin-top:18px;color:var(--dim);font-size:17px}
+.count b{color:var(--text);font-size:22px;font-weight:500}
+
+/* garage row */
+.sec{display:flex;justify-content:space-between;align-items:baseline;margin:34px 0 14px}
+.sec h2{font-size:28px;font-weight:500}
+.sec h2 span{font-size:16px;color:var(--dim);margin-left:10px;font-weight:400}
+.link{color:var(--dim);font-size:17px}
+.hrow{display:flex;gap:14px;overflow-x:auto;margin:0 -20px;padding:0 20px 6px;scrollbar-width:none;max-width:none!important}
+.hrow::-webkit-scrollbar{display:none}
+.hrow .gcard{flex:0 0 150px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 14px}
+.gcard{text-align:left;min-width:0}
+.gph{aspect-ratio:1.4/1;border-radius:20px;background:#1b1b1f center/cover;display:grid;place-items:center;overflow:hidden}
+.gph.ph svg{width:44px;height:44px;fill:#3a3a42}
+.gname{margin-top:10px;font-size:17px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rar{display:flex;align-items:center;gap:8px;margin-top:3px;font-size:15px;font-weight:500}
+.rar i{width:10px;height:10px;border-radius:50%;background:currentColor;flex:none}
+.empty{color:var(--dim);font-size:16px;line-height:1.5;padding:6px 0 10px}
+.empty-wrap{display:flex;flex-direction:column;gap:18px;align-items:flex-start}
+.empty-wrap .pink{width:auto;padding:0 28px;flex:none}
+.pagehd{display:flex;align-items:baseline;gap:12px;height:56px;margin-bottom:18px}
+.pagehd h1{font-size:32px;font-weight:500}
+.pagehd span{color:var(--dim);font-size:18px}
+
+/* bottom nav */
+#nav{position:absolute;z-index:10;left:0;right:0;bottom:0;height:calc(84px + env(safe-area-inset-bottom,0));padding-bottom:env(safe-area-inset-bottom,0);background:#101012;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;border-top:1px solid var(--line)}
+.nv{display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--dim);font-size:14px;font-weight:500;justify-self:center;min-width:90px}
+.nv .pill{width:64px;height:34px;border-radius:17px;display:grid;place-items:center}
+.nv svg{width:26px;height:26px;fill:currentColor}
+#app[data-view=home] #nvHome,#app[data-view=garage] #nvGarage{color:#fff}
+#app[data-view=home] #nvHome .pill,#app[data-view=garage] #nvGarage .pill{background:#2b2b31}
+#nvScan{width:66px;height:66px;border-radius:50%;background:linear-gradient(135deg,var(--v1),var(--v2));display:grid;place-items:center;box-shadow:0 6px 22px rgba(120,70,220,.45);margin:0 8px}
+#nvScan svg{width:36px;height:36px;fill:#fff}
+
+/* scanner */
+#scanner{position:absolute;inset:0;z-index:20;background:radial-gradient(120% 70% at 50% 0%,#17171c 0%,#050507 70%);display:none;overflow:hidden}
+.scanner-open #scanner{display:block}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+#still{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:none}
+#stillbg{position:absolute;inset:-20px;background-size:cover;background-position:center;filter:blur(26px) brightness(.45);display:none}
+#frame{--sz:min(74vw,340px);position:absolute;z-index:1;pointer-events:none;width:var(--sz);height:var(--sz);left:calc(50% - var(--sz) / 2);top:calc(46% - var(--sz) / 2);border-radius:30px;box-shadow:0 0 0 200vmax rgba(0,0,0,.42);transition:left .35s ease,top .35s ease,width .35s ease,height .35s ease}
+#frame i{position:absolute;width:19%;height:19%;min-width:34px;min-height:34px;border:5px solid #fff}
+#frame i:nth-child(1){left:0;top:0;border-right:0;border-bottom:0;border-radius:30px 0 0 0}
+#frame i:nth-child(2){right:0;top:0;border-left:0;border-bottom:0;border-radius:0 30px 0 0}
+#frame i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0;border-radius:0 0 0 30px}
+#frame i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0;border-radius:0 0 30px 0}
+#app.has-still #bottom{display:none}
+#prog{position:absolute;z-index:8;left:14px;right:14px;top:calc(76px + env(safe-area-inset-top,0));display:none;background:rgba(10,12,18,.78);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:12px 14px 13px;backdrop-filter:blur(8px)}
+.scanning #prog{display:none!important}
+#prog .t{display:flex;justify-content:space-between;font:700 13px Roboto,sans-serif;letter-spacing:.02em;color:#fff;margin-bottom:9px}
+#prog .b{display:grid;grid-template-columns:repeat(20,1fr);gap:3px}
+#prog .b i{height:7px;border-radius:2px;background:rgba(255,255,255,.18)}
+#prog .b i.on{background:linear-gradient(90deg,#38d6f5,#a78bfa)}
+.scanning #frame{overflow:hidden}
+#badge{position:absolute;left:50%;top:50%;width:76px;height:76px;margin:-38px 0 0 -38px;border-radius:22px;display:none;align-items:center;justify-content:center;background:linear-gradient(145deg,#6a5cf0,#d84ab0);border:3px solid rgba(255,255,255,.35);box-shadow:0 0 0 7px rgba(255,255,255,.12),0 8px 24px rgba(0,0,0,.4)}
+#badge svg{width:44px;height:44px;fill:#fff}
+.scanning #badge{display:none!important}
+@keyframes bp{to{transform:scale(1.07)}}
+@media (prefers-reduced-motion:reduce){.scanning #badge{animation:none}}
+#filters{display:flex;gap:8px;overflow-x:auto;margin:0 -20px;padding:2px 20px 12px;scrollbar-width:none}
+#filters::-webkit-scrollbar{display:none}
+#filters button{flex:none;display:flex;align-items:center;gap:7px;border:1px solid rgba(255,255,255,.12);background:var(--card);color:#d6d6dc;border-radius:999px;padding:8px 14px;font:500 14px Roboto,sans-serif;cursor:pointer}
+#filters button i{width:8px;height:8px;border-radius:50%;background:var(--c,#fff)}
+#filters button span{opacity:.6;font-size:12px}
+#filters button[aria-pressed=true]{background:#fff;color:#111;border-color:#fff}
+#filters button[aria-pressed=true] span{opacity:.7}
+#fbtn{margin-left:auto;align-self:center;display:flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.14);background:var(--card);color:#fff;border-radius:999px;padding:9px 16px;font:500 14px Roboto,sans-serif;cursor:pointer}
+#fbtn b{display:none;min-width:18px;height:18px;border-radius:9px;background:var(--pink);font-size:11px;align-items:center;justify-content:center;padding:0 5px}
+#fbtn.on b{display:inline-flex}
+#fsheet{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center}
+#fsheet.on{display:flex}
+#fsheet .box{width:100%;max-width:520px;max-height:88dvh;overflow-y:auto;background:var(--card);border-radius:24px 24px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom,0));display:flex;flex-direction:column;gap:14px}
+#fsheet h3{margin:0;font-size:20px;font-weight:500}
+#fsheet label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:#b8b8c0}
+#fsheet .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#fsheet input,#fsheet select{width:100%;box-sizing:border-box;background:var(--card2);color:#fff;border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:12px;font:400 16px Roboto,sans-serif}
+#fsheet .row{display:flex;gap:10px;margin-top:4px}
+#fsheet .row button{flex:1;border:0;border-radius:14px;padding:14px;font:500 16px Roboto,sans-serif;color:#fff;background:var(--card2);cursor:pointer}
+#fsheet .row button.pri{background:var(--pink);flex:2}
+#fsheet .hint{font-size:12px;color:#8d8d96;margin:-4px 0 0}
+#app.picking #frame,#app.picking #bottom{display:none}
+#pickers{position:absolute;inset:0;z-index:6;display:none}
+#app.picking #pickers{display:block}
+#pickers button{position:absolute;padding:0;border:2px solid #fff;border-radius:14px;background:rgba(255,255,255,.08);box-shadow:0 0 0 1px rgba(0,0,0,.35),0 0 18px rgba(255,255,255,.25);cursor:pointer;animation:pk .35s ease both}
+#pickers button:active{background:rgba(216,64,140,.3);border-color:var(--pink)}
+#pickers .tag{position:absolute;left:6px;top:6px;max-width:calc(100% - 12px);display:flex;align-items:center;gap:6px;background:rgba(10,12,18,.82);color:#fff;border-radius:999px;padding:4px 10px 4px 4px;font:500 12px Roboto,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pickers .tag b{flex:none;width:20px;height:20px;border-radius:50%;background:var(--pink);display:grid;place-items:center;font-size:12px}
+@keyframes pk{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+#sline{position:absolute;top:6%;bottom:6%;left:6%;width:3px;border-radius:2px;display:none;background:linear-gradient(#e24c97,#b14fcc);box-shadow:0 0 16px var(--pink)}
+#sline::before{content:"";position:absolute;right:3px;top:0;bottom:0;width:110px;background:linear-gradient(90deg,transparent,rgba(216,64,140,.4))}
+.scanning #sline{display:block;animation:sl 1.6s ease-in-out infinite alternate}
+@keyframes sl{to{left:calc(94% - 3px)}}
+@media (prefers-reduced-motion:reduce){#frame{transition:none}.scanning #sline{animation:none;left:50%}}
+#top{position:absolute;z-index:3;left:0;right:0;top:calc(14px + env(safe-area-inset-top,0));display:flex;justify-content:space-between;align-items:center;padding:0 16px}
+.round{width:54px;height:54px;border-radius:50%;background:rgba(18,18,22,.66);color:#fff;display:grid;place-items:center}
+#count{background:rgba(18,18,22,.66);color:#fff;padding:13px 22px;border-radius:999px;font-size:16px;font-weight:500}
+#flash #slash{display:block}
+#flash[aria-pressed="true"] #slash{display:none}
+#tip{position:absolute;z-index:3;left:0;right:0;bottom:calc(150px + env(safe-area-inset-bottom,0));text-align:center;font-size:18px;font-weight:500;text-shadow:0 1px 12px rgba(0,0,0,.8);padding:0 28px;line-height:1.35}
+.result #tip{display:none}
+#bottom{position:absolute;z-index:5;left:0;right:0;bottom:calc(28px + env(safe-area-inset-bottom,0));display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 30px}
+#galleryBtn{width:68px;height:68px;justify-self:start;background:rgba(40,40,46,.85)}
+#shoot{width:88px;height:88px;border-radius:50%;background:#fff;border:6px solid #0b0b0e;box-shadow:0 0 0 4px #fff;transition:transform .12s ease}
+#shoot:active{transform:scale(.93)}
+#shoot:disabled{opacity:.55;cursor:wait}
+#err{position:absolute;z-index:7;left:14px;right:14px;bottom:calc(158px + env(safe-area-inset-bottom,0));background:rgba(70,14,28,.94);border:1px solid rgba(255,120,150,.35);border-radius:16px;padding:12px 16px;display:none;font-size:14px;line-height:1.4}
+#sheet{display:none;flex-direction:column;position:absolute;z-index:6;left:0;right:0;bottom:0;max-height:74dvh;overflow:hidden;background:var(--card);border-radius:28px 28px 0 0;padding:10px 22px calc(22px + env(safe-area-inset-bottom,0));box-shadow:0 -10px 40px rgba(0,0,0,.55)}
+.result #sheet{display:flex;animation:up .28s ease-out}
+#sheetBody{overflow-y:auto;min-height:0;flex:1 1 auto}
+@keyframes up{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.result #sheet{animation:none}}
+.result #bottom{display:none}
+.grab{width:40px;height:4px;border-radius:2px;background:#3a3a42;margin:0 auto 14px}
+.btns{display:flex;gap:12px;margin-top:16px;flex:none}
+.btns .pink{flex:1}
+.ghost2{height:58px;padding:0 26px;border-radius:29px;background:var(--card2);font-size:18px;font-weight:500}
+
+/* card (used in sheet and detail) */
+.cmk{font-size:13px;font-weight:500;letter-spacing:.1em;color:var(--dim)}
+.cmd{font-size:26px;font-weight:700;line-height:1.2;margin-top:4px}
+.crow{display:flex;justify-content:space-between;gap:14px;padding:14px 0;border-top:1px solid var(--line);font-size:17px;color:var(--dim)}
+.crow b{color:var(--text);font-weight:500;text-align:right}
+.note{font-size:12px;line-height:1.5;color:var(--dim);margin-top:12px}
+.src a{display:block;color:#e583bb;margin-top:6px;font-size:14px;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* overlays */
+.overlay{position:absolute;inset:0;z-index:30;background:var(--bg);display:none;overflow-y:auto;padding:calc(12px + env(safe-area-inset-top,0)) 20px calc(40px + env(safe-area-inset-bottom,0))}
+.overlay.on{display:block}
+.overlay>*{max-width:520px;margin-left:auto;margin-right:auto}
+.back{width:48px;height:48px;border-radius:50%;background:var(--card2);display:grid;place-items:center;margin-bottom:14px}
+.back svg{width:26px;height:26px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.dph{aspect-ratio:4/3;border-radius:26px;background:#1b1b1f center/cover;margin-bottom:20px;display:grid;place-items:center}
+.dph.ph svg{width:72px;height:72px;fill:#3a3a42}
+.danger{margin-top:26px;width:100%;height:54px;border-radius:27px;background:var(--card2);color:#ff8a9b;font-size:17px;font-weight:500}
+.oset h1{font-size:30px;font-weight:500;margin:6px 0 18px}
+.oset p{color:var(--dim);line-height:1.5;margin-bottom:20px;font-size:15px}
+#pick{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center}
+#pick.on{display:flex}
+#pick .box{width:100%;max-width:520px;background:var(--card);border-radius:24px 24px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom,0));display:flex;flex-direction:column;gap:10px}
+#pick h3{margin:0 0 6px;font-size:18px;text-align:center}
+#pick button{border:0;border-radius:16px;padding:16px;font:500 16px Roboto,sans-serif;color:#fff;background:var(--card2);cursor:pointer}
+#pick button.pri{background:var(--pink)}
+#pick button.x{background:none;color:#aaa}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="flower" viewBox="-50 -50 100 100"><g><ellipse cx="0" cy="-27" rx="7.5" ry="17"/><ellipse cx="0" cy="-27" rx="7.5" ry="17" transform="rotate(60)"/><ellipse cx="0" cy="-27" rx="7.5" ry="17" transform="rotate(120)"/><ellipse cx="0" cy="-27" rx="7.5" ry="17" transform="rotate(180)"/><ellipse cx="0" cy="-27" rx="7.5" ry="17" transform="rotate(240)"/><ellipse cx="0" cy="-27" rx="7.5" ry="17" transform="rotate(300)"/></g></symbol>
+<symbol id="i-car" viewBox="0 0 24 24"><path d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></symbol>
+<symbol id="i-scan" viewBox="0 0 24 24"><path d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm-7 7H3v4c0 1.1.9 2 2 2h4v-2H5v-4zM5 5h4V3H5c-1.1 0-2 .9-2 2v4h2V5zm14-2h-4v2h4v4h2V5c0-1.1-.9-2-2-2zm0 16h-4v2h4c1.1 0 2-.9 2-2v-4h-2v4z"/></symbol>
+</defs></svg>
+
+<div id="app" data-view="home">
+
+  <main id="home" class="screen">
+    <header class="top">
+      <div class="brand"><span class="logo"><svg aria-hidden="true"><use href="#flower"/></svg></span><span class="word">CARSCOPE</span></div>
+      <button class="icon" id="gearBtn" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gear"/></svg></button>
+    </header>
+
+    <section class="hero">
+      <div class="heroimg">
+        <svg class="scene" viewBox="0 335 400 190" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+<defs>
+<linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05060b"/><stop offset=".55" stop-color="#1a1530"/><stop offset=".82" stop-color="#7a2a3a"/><stop offset="1" stop-color="#ff6a2b"/></linearGradient>
+<linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd27a"/><stop offset="1" stop-color="#ff5a3a"/></linearGradient>
+<linearGradient id="rd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2030"/><stop offset=".25" stop-color="#14141c"/><stop offset="1" stop-color="#07080c"/></linearGradient>
+<linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a3a" stop-opacity=".55"/><stop offset="1" stop-color="#ff8a3a" stop-opacity="0"/></linearGradient>
+<clipPath id="above"><rect x="0" y="0" width="400" height="430"/></clipPath>
+<mask id="slits"><rect width="400" height="800" fill="#fff"/>
+<rect x="0" y="384" width="400" height="3" fill="#000"/><rect x="0" y="396" width="400" height="4" fill="#000"/><rect x="0" y="408" width="400" height="5" fill="#000"/><rect x="0" y="419" width="400" height="6" fill="#000"/></mask>
+<filter id="b1"><feGaussianBlur stdDeviation="1.6"/></filter>
+<filter id="b2"><feGaussianBlur stdDeviation="9"/></filter>
+</defs>
+<rect width="400" height="430" fill="url(#sk)"/>
+<g clip-path="url(#above)"><circle cx="200" cy="422" r="118" fill="url(#sun)" mask="url(#slits)"/></g>
+<ellipse cx="200" cy="430" rx="260" ry="60" fill="#ff7a3a" opacity=".35" filter="url(#b2)"/>
+<g fill="#161a2b"><rect x="-5" y="393" width="24" height="37"/><rect x="21" y="399" width="34" height="31"/><rect x="52" y="396" width="31" height="34"/><rect x="84" y="399" width="32" height="31"/><rect x="120" y="400" width="20" height="30"/><rect x="137" y="376" width="27" height="54"/><rect x="161" y="397" width="21" height="33"/><rect x="186" y="399" width="27" height="31"/><rect x="210" y="362" width="21" height="68"/><rect x="227" y="365" width="32" height="65"/><rect x="261" y="388" width="15" height="42"/><rect x="272" y="394" width="31" height="36"/><rect x="303" y="393" width="27" height="37"/><rect x="334" y="366" width="17" height="64"/><rect x="351" y="350" width="31" height="80"/><rect x="380" y="365" width="17" height="65"/><rect x="396" y="396" width="25" height="34"/></g>
+<g fill="#0a0c14"><rect x="-5" y="344" width="14" height="86"/><rect x="14" y="353" width="18" height="77"/><rect x="37" y="349" width="21" height="81"/><rect x="60" y="363" width="27" height="67"/><rect x="93" y="345" width="14" height="85"/><rect x="113" y="409" width="14" height="21"/><rect x="128" y="371" width="26" height="59"/><rect x="155" y="380" width="18" height="50"/><rect x="177" y="406" width="27" height="24"/><rect x="207" y="361" width="16" height="69"/><rect x="229" y="415" width="19" height="15"/><rect x="251" y="376" width="30" height="54"/><rect x="287" y="358" width="13" height="72"/><rect x="302" y="373" width="15" height="57"/><rect x="322" y="397" width="24" height="33"/><rect x="350" y="355" width="26" height="75"/><rect x="378" y="414" width="28" height="16"/></g>
+<g fill="#ffc46b"><rect x="22" y="397" width="2" height="2" opacity="0.8"/><rect x="25" y="415" width="2" height="2" opacity="0.8"/><rect x="20" y="388" width="2" height="2" opacity="0.5"/><rect x="27" y="388" width="2" height="2" opacity="0.5"/><rect x="49" y="410" width="2" height="2" opacity="0.8"/><rect x="41" y="368" width="2" height="2" opacity="1"/><rect x="52" y="374" width="2" height="2" opacity="0.8"/><rect x="100" y="392" width="2" height="2" opacity="1"/><rect x="100" y="412" width="2" height="2" opacity="1"/><rect x="102" y="357" width="2" height="2" opacity="0.5"/><rect x="99" y="409" width="2" height="2" opacity="1"/><rect x="122" y="417" width="2" height="2" opacity="1"/><rect x="121" y="423" width="2" height="2" opacity="0.8"/><rect x="149" y="382" width="2" height="2" opacity="0.8"/><rect x="168" y="399" width="2" height="2" opacity="0.8"/><rect x="193" y="416" width="2" height="2" opacity="1"/><rect x="213" y="410" width="2" height="2" opacity="0.8"/><rect x="214" y="408" width="2" height="2" opacity="0.8"/><rect x="212" y="374" width="2" height="2" opacity="0.5"/><rect x="211" y="374" width="2" height="2" opacity="0.5"/><rect x="244" y="423" width="2" height="2" opacity="0.5"/><rect x="235" y="421" width="2" height="2" opacity="0.5"/><rect x="233" y="422" width="2" height="2" opacity="1"/><rect x="275" y="412" width="2" height="2" opacity="1"/><rect x="295" y="387" width="2" height="2" opacity="0.8"/><rect x="295" y="368" width="2" height="2" opacity="0.8"/><rect x="295" y="365" width="2" height="2" opacity="0.5"/><rect x="290" y="375" width="2" height="2" opacity="0.8"/><rect x="304" y="383" width="2" height="2" opacity="0.5"/><rect x="313" y="386" width="2" height="2" opacity="1"/><rect x="305" y="400" width="2" height="2" opacity="1"/><rect x="304" y="381" width="2" height="2" opacity="0.5"/><rect x="335" y="420" width="2" height="2" opacity="0.8"/><rect x="339" y="404" width="2" height="2" opacity="0.5"/><rect x="361" y="369" width="2" height="2" opacity="0.5"/><rect x="355" y="402" width="2" height="2" opacity="1"/><rect x="360" y="420" width="2" height="2" opacity="1"/><rect x="396" y="420" width="2" height="2" opacity="0.5"/></g>
+<rect x="0" y="430" width="400" height="370" fill="#07080c"/>
+<polygon points="185,430 215,430 520,800 -120,800" fill="url(#rd)"/>
+<polygon points="185,430 215,430 520,800 -120,800" fill="url(#gl)"/>
+<g stroke="#ffb347" stroke-opacity=".7" stroke-width="1.4" fill="none"><line x1="185" y1="430" x2="-120" y2="800"/><line x1="215" y1="430" x2="520" y2="800"/></g>
+<g fill="#f3e6c8" opacity=".85"><polygon points="199.0,433.7 201.0,433.7 201.1,440.7 198.9,440.7"/><polygon points="198.7,453.5 201.3,453.5 201.5,472.1 198.5,472.1"/><polygon points="198.2,500.8 201.8,500.8 202.2,538.4 197.8,538.4"/><polygon points="197.2,593.0 202.8,593.0 203.5,660.9 196.5,660.9"/><polygon points="195.4,756.7 204.6,756.7 205.1,800.0 194.9,800.0"/></g>
+<g filter="url(#b1)" stroke-linecap="round" fill="none">
+<path d="M206 433 L330 800" stroke="#ff2f3f" stroke-width="3.5" stroke-dasharray="14 60 5 90 22 140"/>
+<path d="M210 433 L430 800" stroke="#ff2f3f" stroke-width="2.5" stroke-dasharray="6 110 18 70"/>
+<path d="M194 433 L70 800" stroke="#fff4d6" stroke-width="3.5" stroke-dasharray="10 90 20 120 6 60"/>
+<path d="M190 433 L -30 800" stroke="#fff4d6" stroke-width="2.5" stroke-dasharray="22 80 8 130"/>
+</g>
+<defs>
+<linearGradient id="hz" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9a4a" stop-opacity="0"/><stop offset=".6" stop-color="#ff8a3a" stop-opacity=".38"/><stop offset="1" stop-color="#ff8a3a" stop-opacity="0"/></linearGradient>
+<linearGradient id="rf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb066" stop-opacity=".75"/><stop offset="1" stop-color="#ff6a2b" stop-opacity="0"/></linearGradient>
+<filter id="b3"><feGaussianBlur stdDeviation="3"/></filter>
+<filter id="b4"><feGaussianBlur stdDeviation="5"/></filter>
+<filter id="gr" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0"/></filter>
+</defs>
+<polygon points="193,430 207,430 270,800 130,800" fill="url(#rf)" filter="url(#b4)" opacity=".8"/>
+<rect x="0" y="390" width="400" height="80" fill="url(#hz)"/>
+<g filter="url(#b3)"><circle cx="131" cy="407" r="3" fill="#ffd9a0" opacity="0.5"/><circle cx="252" cy="410" r="2" fill="#ffb347" opacity="0.35"/><circle cx="142" cy="405" r="3" fill="#ff6a2b" opacity="0.5"/><circle cx="250" cy="404" r="6" fill="#ff4d5e" opacity="0.5"/><circle cx="87" cy="384" r="3" fill="#ff4d5e" opacity="0.5"/><circle cx="17" cy="412" r="2" fill="#ff6a2b" opacity="0.5"/><circle cx="31" cy="389" r="2" fill="#ffd9a0" opacity="0.35"/><circle cx="314" cy="416" r="6" fill="#ff4d5e" opacity="0.35"/><circle cx="382" cy="421" r="6" fill="#ff6a2b" opacity="0.35"/><circle cx="59" cy="372" r="3" fill="#ff4d5e" opacity="0.25"/><circle cx="142" cy="413" r="6" fill="#ffd9a0" opacity="0.35"/><circle cx="269" cy="423" r="6" fill="#ffd9a0" opacity="0.5"/><circle cx="309" cy="396" r="3" fill="#ffd9a0" opacity="0.5"/><circle cx="24" cy="424" r="4" fill="#ff6a2b" opacity="0.5"/><circle cx="177" cy="404" r="2" fill="#ff6a2b" opacity="0.5"/><circle cx="303" cy="387" r="4" fill="#ffb347" opacity="0.25"/><circle cx="256" cy="424" r="6" fill="#ffb347" opacity="0.35"/><circle cx="44" cy="396" r="3" fill="#ffb347" opacity="0.35"/><circle cx="228" cy="419" r="6" fill="#ffb347" opacity="0.25"/><circle cx="319" cy="409" r="2" fill="#ff4d5e" opacity="0.5"/><circle cx="310" cy="391" r="4" fill="#ff6a2b" opacity="0.25"/><circle cx="168" cy="370" r="2" fill="#ffb347" opacity="0.5"/><circle cx="284" cy="372" r="3" fill="#ff4d5e" opacity="0.35"/><circle cx="322" cy="386" r="3" fill="#ffb347" opacity="0.35"/><circle cx="170" cy="393" r="3" fill="#ff4d5e" opacity="0.35"/><circle cx="245" cy="425" r="6" fill="#ffb347" opacity="0.5"/></g>
+<rect width="400" height="800" filter="url(#gr)" opacity=".16" style="mix-blend-mode:overlay"/>
+</svg>
+        <div id="heroPhoto"></div>
+        <i class="hb tl"></i><i class="hb tr"></i><i class="hb bl"></i><i class="hb br"></i>
+        <div class="hline"></div>
+      </div>
+      <div class="herobody">
+        <h1>What car is that?</h1>
+        <button class="pink" id="scanBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-scan"/></svg>Scan car</button>
+        <p class="count"><b id="homeCount">0</b> scans today</p>
+      </div>
+    </section>
+
+    <section>
+      <div class="sec"><h2>My garage<span id="gCount">0</span></h2><button class="link" id="seeAll">See all &rsaquo;</button></div>
+      <div class="hrow" id="hrow"></div>
+    </section>
+  </main>
+
+  <main id="garage" class="screen">
+    <div class="pagehd"><h1>My garage</h1><span id="gCount2">0</span><button id="fbtn" type="button">Filter &amp; sort<b id="fbadge">0</b></button></div>
+    <div id="filters" role="group" aria-label="Filter by rarity"></div>
+    <div id="gridWrap"></div>
+  </main>
+
+  <nav id="nav" aria-label="Main">
+    <button class="nv" id="nvHome"><span class="pill"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-home"/></svg></span>Home</button>
+    <button id="nvScan" aria-label="Scan car"><svg aria-hidden="true"><use href="#flower"/></svg></button>
+    <button class="nv" id="nvGarage"><span class="pill"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-car"/></svg></span>Garage</button>
+  </nav>
+
+  <section id="scanner" aria-label="Scanner">
+    <video id="cam" playsinline muted autoplay></video>
+    <div id="stillbg"></div>
+    <img id="still" alt="">
+    <div id="pickers" aria-label="Choose a car"></div>
+    <div id="prog" aria-live="off"><div class="t"><span>SCANNING IT…</span><span id="pct">0%</span></div><div class="b" id="pbar"></div></div>
+    <div id="frame"><i></i><i></i><i></i><i></i>
+      <div id="sline"></div><div id="badge"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#flower"/></svg></div>
+    </div>
+    <header id="top">
+      <button class="round" id="closeBtn" aria-label="Close"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button id="count" aria-label="Open garage">0 scans today</button>
+      <button class="round hide" id="flash" aria-label="Flash" aria-pressed="false"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" aria-hidden="true"><path d="M13 2L5 14h6l-1 8 8-12h-6l1-8z" fill="#fff"/><path id="slash" d="M4 3l17 18" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+    </header>
+    <div id="tip" aria-live="polite">Frame the car</div>
+    <div id="err" role="alert"></div>
+    <div id="bottom">
+      <button class="round" id="galleryBtn" aria-label="Choose a photo"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="7" y="4" width="14" height="14" rx="2.5"/><path d="M3 8v10a3 3 0 0 0 3 3h10"/><path d="M7 15l4-4 3 3 2-2 5 5"/></svg></button>
+      <button id="shoot" aria-label="Scan the car"></button>
+      <span></span>
+    </div>
+    <div id="sheet">
+      <div class="grab"></div>
+      <div id="sheetBody"></div>
+      <div class="btns"><button class="pink" id="again">Scan another</button><button class="ghost2" id="doneBtn">Done</button></div>
+    </div>
+  </section>
+
+  <div id="fsheet"><div class="box" role="dialog" aria-label="Filter and sort">
+    <h3>Filter &amp; sort</h3>
+    <label>Brand<select id="fBrand"><option value="">All brands</option></select></label>
+    <label>Sort by<select id="fSort"><option value="new">Newest first</option><option value="priceHi">Price: high to low</option><option value="priceLo">Price: low to high</option><option value="speed">Top speed: fastest</option><option value="z60">0–60: quickest</option><option value="hp">Horsepower: most</option></select></label>
+    <label><span id="fPriceLbl">Used price</span><div class="two"><input id="fPmin" type="number" inputmode="numeric" min="0" placeholder="Min"><input id="fPmax" type="number" inputmode="numeric" min="0" placeholder="Max"></div></label>
+    <div class="two"><label>Top speed at least (mph)<input id="fSpd" type="number" inputmode="numeric" min="0" placeholder="e.g. 150"></label><label>Horsepower at least<input id="fHp" type="number" inputmode="numeric" min="0" placeholder="e.g. 400"></label></div>
+    <label>0–60 mph no slower than (s)<input id="fZ" type="number" inputmode="decimal" min="0" step="0.1" placeholder="e.g. 4.5"></label>
+    <p class="hint">Cars with no figure for a filter you set are left out. Price uses the middle of the used price range.</p>
+    <div class="row"><button type="button" id="fReset">Reset</button><button type="button" class="pri" id="fDone">Show cars</button></div>
+  </div></div>
+  <div id="pick"><div class="box"><h3>Scan a car</h3><button class="pri" id="pickCam">Use camera</button><button id="pickUp">Upload photo</button><button class="x" id="pickX">Cancel</button></div></div>
+  <section id="detail" class="overlay" aria-label="Car details">
+    <button class="back" id="dBack" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div id="dBody"></div>
+    <button class="danger" id="dRemove">Remove from garage</button>
+  </section>
+
+  <section id="settings" class="overlay oset" aria-label="Settings">
+    <button class="back" id="sBack" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <h1>Settings</h1>
+    <p>Your garage and scan count are stored only on this device. Clearing your browser data removes them.</p>
+    <div id="keyBox" style="margin:0 0 22px">
+      <label style="display:block;font-size:14px;color:#b8b8c0;margin-bottom:8px">Anthropic API key (needed to scan)</label>
+      <input id="apiKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-..." style="width:100%;box-sizing:border-box;background:#1f1f24;color:#fff;border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:13px;font:400 16px Roboto,sans-serif">
+      <button id="saveKey" type="button" style="margin-top:10px;width:100%;border:0;border-radius:14px;padding:14px;font:500 16px Roboto,sans-serif;color:#fff;background:#d8408c">Save key</button>
+      <p id="keyMsg" style="font-size:13px;color:#8d8d96;margin:8px 0 0">Stored only on this phone. Scans are billed to your own Anthropic account.</p>
+    </div>
+    <button class="danger" id="clearAll" style="margin-top:0">Clear garage</button>
+  </section>
+
+  <input type="file" id="file" accept="image/*">
+  <input type="file" id="shot" accept="image/*" capture="environment">
+</div>
+
+<script>
+/* Standalone shim: replaces claude.ai's `sample` with direct calls to the Anthropic API,
+   using the person's own API key (stored only on this device). */
+(function () {
+  var KEY = 'carscope:apikey';
+  function getKey() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
+  function toB64(blob) { return new Promise(function (res, rej) { var f = new FileReader(); f.onload = function () { res(String(f.result).split(',')[1]); }; f.onerror = rej; f.readAsDataURL(blob); }); }
+  function err(code, message) { var e = new Error(message || code); e.code = code; return e; }
+  async function call(input, o) {
+    o = o || {}; var key = getKey(); if (!key) throw err('no_key');
+    var content = [];
+    for (var i = 0; i < (o.images || []).length; i++) content.push({ type: 'image', source: { type: 'base64', media_type: o.images[i].type || 'image/jpeg', data: await toB64(o.images[i]) } });
+    content.push({ type: 'text', text: String(input) });
+    var body = { model: o.modelTier === 'quick' ? 'claude-haiku-5-5' : 'claude-sonnet-5-5', max_tokens: 2000, messages: [{ role: 'user', content: content }] };
+    if (o.webSearch) body.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: 3 }];
+    var resp;
+    try {
+      resp = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify(body) });
+    } catch (e) { throw err('network', 'No connection'); }
+    if (resp.status === 401 || resp.status === 403) throw err('no_key');
+    if (resp.status === 429) throw err('rate_limited');
+    if (!resp.ok) throw err('failed', 'HTTP ' + resp.status);
+    var j = await resp.json();
+    return (j.content || []).filter(function (b) { return b.type === 'text'; }).map(function (b) { return b.text; }).join('');
+  }
+  var sample = async function (input, o) { return { text: await call(input, o), truncated: false }; };
+  sample.json = async function (input, o) {
+    var t = await call(input, o), a = t.indexOf('{'), b = t.lastIndexOf('}');
+    if (a < 0 || b < a) return null;
+    try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { return null; }
+  };
+  sample.limits = async function () { return { images: true, webSearch: true }; };
+  window.claude = { use: async function (n) { return n === 'sample' ? sample : null; } };
+})();
+</script>
+<script>
+(function () {
+  var inp = document.getElementById('apiKey'), msg = document.getElementById('keyMsg'), K = 'carscope:apikey';
+  function has() { try { return !!localStorage.getItem(K); } catch (e) { return false; } }
+  function show() { msg.textContent = has() ? 'A key is saved on this phone. Paste a new one to replace it.' : 'Stored only on this phone. Scans are billed to your own Anthropic account.'; }
+  document.getElementById('saveKey').onclick = function () {
+    var v = inp.value.trim();
+    if (!v) { msg.textContent = 'Paste your key first.'; return; }
+    try { localStorage.setItem(K, v); inp.value = ''; show(); msg.textContent = 'Saved. You can scan now.'; } catch (e) { msg.textContent = 'Could not save the key on this device.'; }
+  };
+  show();
+})();
+</script>
+<script>
+const $ = id => document.getElementById(id);
+let sample = null, stream = null, usingStill = false, busy = false, saved = [];
+let live = false, torchOn = false, lastBox = null, currentDetail = null;
+const KEY = 'wheelscan:v1';
+const LOCALE = navigator.language || 'en-US';
+const CUR = /-GB$|^en-GB/i.test(LOCALE) ? 'GBP' : 'USD';
+const RARITY = { Common: '#c5c5cc', Uncommon: '#3ddc84', Rare: '#4da3ff', Epic: '#a78bfa', Legendary: '#ffb347' };
+const CAR_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-car"/></svg>';
+
+try { saved = JSON.parse(localStorage.getItem(KEY) || '[]'); if (!Array.isArray(saved)) saved = []; } catch (e) { saved = []; }
+saved.forEach((x, i) => { if (!x.id) x.id = 'o' + i + '-' + (x.ts || 0); });
+function persist() {
+  const base = saved.slice(0, 60);
+  for (const keep of [base.length, 20, 8, 0]) {
+    const list = base.map((x, i) => { if (i < keep) return x; const c = { ...x }; delete c.thumb; return c; });
+    try { localStorage.setItem(KEY, JSON.stringify(list)); return; } catch (e) {}
+  }
+}
+
+/* daily counter */
+const DKEY = 'carscope:daily';
+let memN = 0;
+const todayStr = () => new Date().toLocaleDateString('en-CA');
+function todayCount() { let n = 0; try { const d = JSON.parse(localStorage.getItem(DKEY) || 'null'); if (d && d.d === todayStr()) n = d.n; } catch (e) {} return Math.max(n, memN); }
+function bumpToday() { memN = todayCount() + 1; try { localStorage.setItem(DKEY, JSON.stringify({ d: todayStr(), n: memN })); } catch (e) {} }
+function updateCount() { const n = todayCount(); $('count').textContent = n + (n === 1 ? ' scan today' : ' scans today'); $('homeCount').textContent = n; }
+
+(async () => {
+  try { sample = await window.claude?.use('sample'); } catch (e) { sample = null; }
+  if (!sample) showErr('Scanning needs Claude, which isn’t available here. Open this page from claude.ai.');
+})();
+function showErr(msg) { const e = $('err'); e.textContent = msg; e.style.display = msg ? 'block' : 'none'; }
+
+/* ---------- formatting ---------- */
+const money = n => (n == null || isNaN(Number(n))) ? 'Not found' : new Intl.NumberFormat(LOCALE, { style: 'currency', currency: CUR, maximumFractionDigits: 0 }).format(Number(n));
+const usedRange = r => (r.usedLow == null || r.usedHigh == null) ? 'Not found' : money(r.usedLow) + ' – ' + money(r.usedHigh);
+const num = (n, f) => (n == null || isNaN(Number(n))) ? 'Not found' : f(Number(n));
+function carName(x, short) {
+  const make = String(x.make || '').trim();
+  let model = String(x.model || '').trim();
+  if (short) model = model.replace(/\s*\(.*?\)\s*$/, '');
+  if (model && make && model.toLowerCase().startsWith(make.toLowerCase())) return model;
+  return [make, model].filter(Boolean).join(' ') || 'Unknown car';
+}
+function rarityOf(x) { const r = String(x.rarity || '').trim(); const k = r.charAt(0).toUpperCase() + r.slice(1).toLowerCase(); return RARITY[k] ? k : null; }
+function rarityEl(x) {
+  const k = rarityOf(x); if (!k) return null;
+  const d = document.createElement('div'); d.className = 'rar'; d.style.color = RARITY[k];
+  const dot = document.createElement('i'); const t = document.createElement('span'); t.textContent = k; d.append(dot, t); return d;
+}
+const safeImg = u => (typeof u === 'string' && u.startsWith('data:image/')) ? u : '';
+function photoDiv(x, cls) {
+  const d = document.createElement('div'); d.className = cls; const u = safeImg(x.thumb);
+  if (u) d.style.backgroundImage = 'url(' + u + ')'; else { d.classList.add('ph'); d.innerHTML = CAR_SVG; }
+  return d;
+}
+
+/* ---------- car card (sheet + detail) ---------- */
+function buildCard(r) {
+  const w = document.createElement('div');
+  const head = document.createElement('div'); head.style.marginBottom = '14px';
+  const mk = document.createElement('div'); mk.className = 'cmk'; mk.textContent = String(r.make || '').toUpperCase();
+  const md = document.createElement('div'); md.className = 'cmd'; md.textContent = carName(r);
+  head.append(mk, md);
+  const re = rarityEl(r); if (re) { re.style.marginTop = '10px'; head.append(re); }
+  w.append(head);
+  const rows = [
+    ['Horsepower', num(r.hp, n => Math.round(n).toLocaleString(LOCALE) + ' hp')],
+    ['0–60 mph', num(r.zeroToSixty, n => n.toFixed(1) + ' s')],
+    ['Top speed', num(r.topSpeedMph, n => Math.round(n) + ' mph')],
+    ['Used price', usedRange(r)],
+    ...(Number.isFinite(Number(r.built)) && Number(r.built) > 0 && Number(r.built) < 100000 ? [['Production', 'Only ' + Math.round(Number(r.built)).toLocaleString(LOCALE) + ' made']] : []),
+    ['Price new', r.newFrom == null ? 'Not sold new' : 'From ' + money(r.newFrom)]
+  ];
+  rows.forEach(([k, v]) => { const d = document.createElement('div'); d.className = 'crow'; const a = document.createElement('span'); a.textContent = k; const b = document.createElement('b'); b.textContent = v; d.append(a, b); w.append(d); });
+  const note = document.createElement('div'); note.className = 'note'; note.textContent = 'Specs and prices come from a live web search for the model Claude spots in the photo. Check the sources before you rely on them.'; w.append(note);
+  const s = document.createElement('div'); s.className = 'src';
+  (Array.isArray(r.sources) ? r.sources : []).slice(0, 3).forEach(x => {
+    if (!x || typeof x.url !== 'string' || !x.url.startsWith('https://')) return;
+    const a = document.createElement('a'); a.href = x.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = String(x.title || x.url).slice(0, 60); s.append(a);
+  });
+  w.append(s);
+  return w;
+}
+
+/* ---------- home / garage rendering ---------- */
+function garageCard(x) {
+  const b = document.createElement('button'); b.className = 'gcard';
+  const n = document.createElement('div'); n.className = 'gname'; n.textContent = carName(x, true);
+  b.append(photoDiv(x, 'gph'), n); const re = rarityEl(x); if (re) b.append(re);
+  b.onclick = () => openDetail(x.id);
+  return b;
+}
+let rarFilter = 'All';
+const FS0 = { brand: '', sort: 'new', pMin: '', pMax: '', spd: '', hp: '', z60: '' };
+let fs = { ...FS0 };
+const nv = v => (v === '' || v == null || !isFinite(Number(v))) ? null : Number(v);
+const midPrice = x => { const a = nv(x.usedLow), b = nv(x.usedHigh); return a != null && b != null ? (a + b) / 2 : (a ?? b); };
+function activeCount() { return ['pMin', 'pMax', 'spd', 'hp', 'z60'].filter(k => nv(fs[k]) != null).length + (fs.brand ? 1 : 0) + (fs.sort !== 'new' ? 1 : 0) + (rarFilter !== 'All' ? 1 : 0); }
+const brandKey = x => String(x.make || '').trim().toLowerCase();
+function fillBrands() {
+  const sel = $('fBrand'), m = new Map();
+  saved.forEach(x => { const k = brandKey(x); if (!k) return; const e = m.get(k) || { name: String(x.make).trim(), n: 0 }; e.n++; m.set(k, e); });
+  if (fs.brand && !m.has(fs.brand)) fs.brand = '';
+  sel.textContent = ''; const all = document.createElement('option'); all.value = ''; all.textContent = 'All brands (' + saved.length + ')'; sel.append(all);
+  [...m.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name)).forEach(([k, e]) => { const o = document.createElement('option'); o.value = k; o.textContent = e.name + ' (' + e.n + ')'; sel.append(o); });
+  sel.value = fs.brand;
+}
+function applyFS(list) {
+  let out = rarFilter === 'All' ? list.slice() : list.filter(x => rarityOf(x) === rarFilter);
+  if (fs.brand) out = out.filter(x => brandKey(x) === fs.brand);
+  const pMin = nv(fs.pMin), pMax = nv(fs.pMax), spd = nv(fs.spd), hp = nv(fs.hp), z = nv(fs.z60);
+  out = out.filter(x => {
+    if (pMin != null || pMax != null) { const m = midPrice(x); if (m == null || (pMin != null && m < pMin) || (pMax != null && m > pMax)) return false; }
+    if (spd != null && !(nv(x.topSpeedMph) >= spd && nv(x.topSpeedMph) != null)) return false;
+    if (hp != null && !(nv(x.hp) != null && nv(x.hp) >= hp)) return false;
+    if (z != null && !(nv(x.zeroToSixty) != null && nv(x.zeroToSixty) <= z)) return false;
+    return true;
+  });
+  const key = { priceHi: x => midPrice(x), priceLo: x => midPrice(x), speed: x => nv(x.topSpeedMph), z60: x => nv(x.zeroToSixty), hp: x => nv(x.hp) }[fs.sort];
+  if (key) {
+    const asc = fs.sort === 'priceLo' || fs.sort === 'z60';
+    out.sort((a, b) => { const A = key(a), B = key(b); if (A == null && B == null) return 0; if (A == null) return 1; if (B == null) return -1; return asc ? A - B : B - A; });
+  }
+  return out;
+}
+function syncFSInputs() { fillBrands(); $('fSort').value = fs.sort; $('fPmin').value = fs.pMin; $('fPmax').value = fs.pMax; $('fSpd').value = fs.spd; $('fHp').value = fs.hp; $('fZ').value = fs.z60; }
+function readFS() { fs = { brand: $('fBrand').value, sort: $('fSort').value, pMin: $('fPmin').value, pMax: $('fPmax').value, spd: $('fSpd').value, hp: $('fHp').value, z60: $('fZ').value }; renderAll(); }
+['fBrand', 'fSort', 'fPmin', 'fPmax', 'fSpd', 'fHp', 'fZ'].forEach(id => { $(id).oninput = readFS; $(id).onchange = readFS; });
+$('fPriceLbl').textContent = 'Used price (' + CUR + ')';
+$('fbtn').onclick = () => { syncFSInputs(); $('fsheet').classList.add('on'); };
+$('fDone').onclick = () => $('fsheet').classList.remove('on');
+$('fsheet').onclick = e => { if (e.target === $('fsheet')) $('fsheet').classList.remove('on'); };
+$('fReset').onclick = () => { fs = { ...FS0 }; rarFilter = 'All'; syncFSInputs(); renderAll(); };
+function renderFilters() {
+  const f = $('filters'); f.textContent = '';
+  const cnt = { All: saved.length }; Object.keys(RARITY).forEach(k => cnt[k] = 0); saved.forEach(x => { const k = rarityOf(x); if (k) cnt[k]++; });
+  f.hidden = !saved.length; $('fbtn').hidden = !saved.length;
+  ['All', ...Object.keys(RARITY)].forEach(k => {
+    const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', String(k === rarFilter));
+    if (k !== 'All') { const d = document.createElement('i'); d.style.setProperty('--c', RARITY[k]); b.append(d); }
+    b.append(document.createTextNode(k)); const n = document.createElement('span'); n.textContent = cnt[k]; b.append(n);
+    b.onclick = () => { rarFilter = k; renderAll(); };
+    f.append(b);
+  });
+}
+function renderAll() {
+  updateCount();
+  $('gCount').textContent = saved.length; $('gCount2').textContent = saved.length;
+  const best = saved.filter(x => safeImg(x.thumb)).sort((a, b) => (b.cool || 0) - (a.cool || 0))[0];
+  const hp = $('heroPhoto'); hp.style.backgroundImage = best ? 'url(' + safeImg(best.thumb) + ')' : ''; hp.classList.toggle('on', !!best);
+  const row = $('hrow'); row.textContent = '';
+  const wrap = $('gridWrap'); wrap.textContent = '';
+  if (!saved.length) {
+    const p = document.createElement('p'); p.className = 'empty'; p.textContent = 'Scan your first car and it will appear here.'; row.append(p);
+    const e = document.createElement('div'); e.className = 'empty-wrap';
+    const t = document.createElement('p'); t.className = 'empty'; t.textContent = 'No cars yet. Scan a car and it is saved here with its rarity and specs.';
+    const bt = document.createElement('button'); bt.className = 'pink'; bt.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-scan"/></svg>Scan car'; bt.onclick = startScan;
+    e.append(t, bt); wrap.append(e); renderFilters(); return;
+  }
+  saved.slice(0, 8).forEach(x => row.append(garageCard(x)));
+  renderFilters();
+  const shown = applyFS(saved), n = activeCount();
+  $('gCount2').textContent = shown.length === saved.length ? saved.length : shown.length + ' of ' + saved.length;
+  $('fbtn').classList.toggle('on', n > 0); $('fbadge').textContent = n; $('fDone').textContent = 'Show ' + shown.length + (shown.length === 1 ? ' car' : ' cars');
+  if (!shown.length) { const p = document.createElement('p'); p.className = 'empty'; p.textContent = n ? 'No cars match these filters.' : 'No cars yet.'; wrap.append(p); return; }
+  const g = document.createElement('div'); g.className = 'grid'; shown.forEach(x => g.append(garageCard(x))); wrap.append(g);
+}
+
+/* ---------- navigation ---------- */
+function go(view) { $('app').dataset.view = view; document.querySelectorAll('.screen').forEach(s => s.scrollTop = 0); renderAll(); }
+$('nvHome').onclick = () => go('home');
+$('nvGarage').onclick = () => go('garage');
+$('seeAll').onclick = () => go('garage');
+// Start a scan: open the in-app scanner, which starts the live camera itself.
+function camAllowed() {
+  try { const fp = document.featurePolicy || document.permissionsPolicy; if (fp && fp.allowsFeature) return fp.allowsFeature('camera'); } catch (e) {}
+  return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+}
+function startScan() { $('pick').classList.add('on'); }
+$('pickCam').onclick = () => {
+  $('pick').classList.remove('on');
+  if (camAllowed()) openScanner(); else $('shot').click();
+};
+$('pickUp').onclick = () => { $('pick').classList.remove('on'); $('file').click(); };
+$('pickX').onclick = () => $('pick').classList.remove('on');
+$('pick').onclick = e => { if (e.target === $('pick')) $('pick').classList.remove('on'); };
+$('scanBtn').onclick = startScan;
+$('nvScan').onclick = startScan;
+$('gearBtn').onclick = () => { $('clearAll').textContent = 'Clear garage'; $('settings').classList.add('on'); };
+$('sBack').onclick = () => $('settings').classList.remove('on');
+let clearArmed = false;
+$('clearAll').onclick = () => {
+  if (!clearArmed) { clearArmed = true; $('clearAll').textContent = 'Tap again to clear everything'; setTimeout(() => { clearArmed = false; $('clearAll').textContent = 'Clear garage'; }, 3500); return; }
+  clearArmed = false; saved = []; persist(); renderAll(); $('settings').classList.remove('on'); $('clearAll').textContent = 'Clear garage';
+};
+function openDetail(id) {
+  const x = saved.find(s => s.id === id); if (!x) return;
+  currentDetail = id; removeArmed = false; $('dRemove').textContent = 'Remove from garage';
+  const body = $('dBody'); body.textContent = ''; body.append(photoDiv(x, 'dph'), buildCard(x));
+  $('detail').scrollTop = 0; $('detail').classList.add('on');
+}
+let removeArmed = false;
+$('dBack').onclick = () => $('detail').classList.remove('on');
+$('dRemove').onclick = () => {
+  if (!removeArmed) { removeArmed = true; $('dRemove').textContent = 'Tap again to remove'; setTimeout(() => { removeArmed = false; $('dRemove').textContent = 'Remove from garage'; }, 3500); return; }
+  saved = saved.filter(s => s.id !== currentDetail); persist(); renderAll(); $('detail').classList.remove('on');
+};
+
+/* ---------- camera ---------- */
+const idleHint = () => live ? 'Frame the car' : 'Live camera is blocked here. Upload a photo, or tap the button';
+const setHint = t => { $('tip').textContent = t; };
+async function startCam() {
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no camera api');
+    const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    if (!$('app').classList.contains('scanner-open')) { st.getTracks().forEach(t => t.stop()); return; }
+    stream = st;
+    const v = $('cam'); v.srcObject = stream; v.style.display = 'block'; await v.play();
+    live = true;
+    const track = stream.getVideoTracks()[0], caps = track.getCapabilities ? track.getCapabilities() : {};
+    if (caps && caps.torch) $('flash').classList.remove('hide');
+  } catch (e) { live = false; }
+  if (!usingStill && !busy) setHint(idleHint());
+}
+function stopCam() {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null; live = false; torchOn = false;
+  const v = $('cam'); v.srcObject = null; v.style.display = 'none';
+  $('flash').classList.add('hide'); $('flash').setAttribute('aria-pressed', 'false');
+}
+$('flash').onclick = async () => {
+  try { const track = stream.getVideoTracks()[0]; torchOn = !torchOn; await track.applyConstraints({ advanced: [{ torch: torchOn }] }); $('flash').setAttribute('aria-pressed', String(torchOn)); }
+  catch (e) { torchOn = false; $('flash').setAttribute('aria-pressed', 'false'); }
+};
+function openScanner() { $('app').classList.add('scanner-open'); clearStill(); startCam(); }
+function closeScanner() { clearStill(); stopCam(); $('app').classList.remove('scanner-open'); renderAll(); }
+
+function resetFrame() { $('frame').removeAttribute('style'); }
+function imgMap() {
+  const img = $('still'), app = $('app');
+  if (!img.naturalWidth) return null;
+  const W = app.clientWidth, H = app.clientHeight, k = Math.min(W / img.naturalWidth, H / img.naturalHeight);
+  const dw = img.naturalWidth * k, dh = img.naturalHeight * k;
+  return { W, H, dw, dh, ox: (W - dw) / 2, oy: (H - dh) / 2 };
+}
+function placeFrame(b) {
+  const m = imgMap(); if (!b || !m) return;
+  const { W, H, dw, dh, ox, oy } = m;
+  const px = Math.max(10, 0.04 * Math.min(dw, dh));
+  let l = ox + b.x * dw - px, t = oy + b.y * dh - px, w = b.w * dw + 2 * px, h = b.h * dh + 2 * px;
+  l = Math.max(6, l); t = Math.max(90, t); w = Math.min(W - 12 - l + 6, w); h = Math.min(H - 190 - t, h);
+  if (w < 60 || h < 40) return;
+  const f = $('frame'); f.style.left = l + 'px'; f.style.top = t + 'px'; f.style.width = w + 'px'; f.style.height = h + 'px';
+  lastBox = b;
+}
+window.addEventListener('resize', () => { if (lastBox) placeFrame(lastBox); });
+const LOCPROMPT = 'Find every separate vehicle clearly visible in this photo (cars, vans, SUVs, bikes; up to 6). Skip tiny, far-away or mostly hidden ones, and skip reflections. Reply with ONLY a JSON object, no markdown: {"cars":[{"label":"2-4 words, e.g. black coupe or white van","x":left edge,"y":top edge,"w":width,"h":height}]}. Use {"cars":[]} if there is no vehicle. The four numbers are fractions of the whole image between 0 and 1, and each box must tightly contain the entire vehicle, bumper to bumper and roof to tyres.';
+async function locateCars(blob) {
+  const r = await sample.json(LOCPROMPT, { images: [blob], modelTier: 'quick', cache: false });
+  if (!r || !Array.isArray(r.cars)) return null;
+  const out = [];
+  for (const c of r.cars.slice(0, 6)) {
+    const x = Number(c.x), y = Number(c.y), w = Number(c.w), h = Number(c.h);
+    if (![x, y, w, h].every(isFinite) || w < 0.05 || h < 0.04 || x < 0 || y < 0 || x + w > 1.02 || y + h > 1.02) continue;
+    out.push({ x, y, w: Math.min(w, 1 - x), h: Math.min(h, 1 - y), label: String(c.label || 'Car').slice(0, 28) });
+  }
+  out.sort((a, b) => b.w * b.h - a.w * a.h);
+  return out;
+}
+// let the person tap the car they want when the photo has several
+let pickResolve = null;
+function pickCar(cars) {
+  return new Promise(resolve => {
+    const m = imgMap(), box = $('pickers'); box.textContent = '';
+    if (!m) { resolve(cars[0]); return; }
+    [...cars].reverse().forEach(c => {
+      const i = cars.indexOf(c), b = document.createElement('button');
+      b.style.left = (m.ox + c.x * m.dw) + 'px'; b.style.top = (m.oy + c.y * m.dh) + 'px';
+      b.style.width = (c.w * m.dw) + 'px'; b.style.height = (c.h * m.dh) + 'px';
+      b.setAttribute('aria-label', 'Scan ' + c.label);
+      const t = document.createElement('span'); t.className = 'tag';
+      const n = document.createElement('b'); n.textContent = String(i + 1);
+      t.append(n, document.createTextNode(c.label)); b.append(t);
+      b.onclick = () => end(c);
+      box.append(b);
+    });
+    function end(v) { pickResolve = null; $('app').classList.remove('picking'); box.textContent = ''; resolve(v); }
+    pickResolve = end;
+    $('app').classList.add('picking');
+  });
+}
+async function cropTo(blob, b) {
+  const im = await new Promise(res => { const u = URL.createObjectURL(blob), i = new Image(); i.onload = () => { URL.revokeObjectURL(u); res(i); }; i.onerror = () => { URL.revokeObjectURL(u); res(null); }; i.src = u; });
+  if (!im) return blob;
+  const pad = 0.06, x = Math.max(0, b.x - b.w * pad), y = Math.max(0, b.y - b.h * pad), w = Math.min(1 - x, b.w * (1 + 2 * pad)), h = Math.min(1 - y, b.h * (1 + 2 * pad));
+  const sw = Math.round(w * im.width), sh = Math.round(h * im.height); if (sw < 40 || sh < 40) return blob;
+  const c = document.createElement('canvas'); c.width = sw; c.height = sh;
+  c.getContext('2d').drawImage(im, Math.round(x * im.width), Math.round(y * im.height), sw, sh, 0, 0, sw, sh);
+  return await new Promise(r => c.toBlob(b2 => r(b2 || blob), 'image/jpeg', 0.88));
+}
+
+function showStill(url, auto) {
+  const s = $('still');
+  s.onload = () => {
+    s.style.display = 'block'; $('stillbg').style.backgroundImage = 'url(' + url + ')'; $('stillbg').style.display = 'block';
+    if (live) $('cam').pause();
+    usingStill = true; $('app').classList.add('has-still'); lastBox = null; resetFrame(); showErr(''); $('app').classList.remove('result');
+    if (auto) setTimeout(runScan, 120);
+  };
+  s.src = url;
+}
+function clearStill() {
+  $('still').style.display = 'none'; $('stillbg').style.display = 'none';
+  $('app').classList.remove('result'); resetFrame(); lastBox = null; usingStill = false; $('app').classList.remove('has-still'); showErr('');
+  if (live) $('cam').play().catch(() => {});
+  setHint(idleHint());
+}
+function loadPhoto(e) { const f = e.target.files[0]; if (!f) return; $('app').classList.add('scanner-open'); showStill(URL.createObjectURL(f), true); e.target.value = ''; }
+$('file').onchange = loadPhoto;
+$('shot').onchange = loadPhoto;
+$('galleryBtn').onclick = () => { if (!busy) $('file').click(); };
+$('closeBtn').onclick = () => { if (pickResolve) { pickResolve(null); return; } if (busy) return; if (usingStill && live) clearStill(); else closeScanner(); };
+$('again').onclick = () => { if (busy) return; clearStill(); if (!live) { closeScanner(); startScan(); } };
+$('doneBtn').onclick = () => { if (!busy) closeScanner(); };
+$('count').onclick = () => { if (busy) return; closeScanner(); go('garage'); };
+
+function grab() {
+  const src = $('still'), w = src.naturalWidth, h = src.naturalHeight;
+  if (!w || !h) return Promise.resolve(null);
+  const k = Math.min(1, 1024 / Math.max(w, h)), c = document.createElement('canvas');
+  c.width = Math.round(w * k); c.height = Math.round(h * k);
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.82));
+}
+// capture exactly what the viewfinder shows (cropped like object-fit: cover)
+function grabVideo() {
+  const v = $('cam'), vw = v.videoWidth, vh = v.videoHeight, app = $('app');
+  if (!vw || !vh) return Promise.resolve(null);
+  const ar = app.clientWidth / app.clientHeight; let sx = 0, sy = 0, sw = vw, sh = vh;
+  if (vw / vh > ar) { sw = vh * ar; sx = (vw - sw) / 2; } else { sh = vw / ar; sy = (vh - sh) / 2; }
+  const k = Math.min(1, 1280 / Math.max(sw, sh)), c = document.createElement('canvas');
+  c.width = Math.round(sw * k); c.height = Math.round(sh * k);
+  c.getContext('2d').drawImage(v, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+}
+function thumb(blob, max) {
+  return new Promise(res => {
+    const u = URL.createObjectURL(blob), im = new Image();
+    im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); res(c.toDataURL('image/jpeg', 0.72)); };
+    im.onerror = () => { URL.revokeObjectURL(u); res(null); };
+    im.src = u;
+  });
+}
+
+const PROMPT = `You power a car-spotting scanner app. Identify the main vehicle in the photo and reply with ONLY a JSON object, no markdown.
+If there is no real vehicle visible, reply {"vehicle":false}.
+Otherwise reply:
+{"vehicle":true,"make":"brand","model":"model and body style, with year range if clear","rarity":"Common or Uncommon or Rare or Epic or Legendary","usedLow":integer ${CUR},"usedHigh":integer ${CUR},"newFrom":integer ${CUR} or null if no longer sold new,"hp":integer or null,"zeroToSixty":seconds as a number or null,"topSpeedMph":integer or null,"built":integer or null,"sources":[{"title":"page title","url":"https://..."}],"cool":number from 1 to 10}
+"rarity" says how rare and special the car is to spot on the road: everyday hatchbacks, saloons and family SUVs are Common; older or less usual cars are Uncommon; sports, performance and premium models are Rare; supercars and highly sought-after classics are Epic; hypercars and ultra-rare collectibles are Legendary.
+"built" is the total number of this exact model ever made. Fill it ONLY when the car is rare or limited (for example a limited run, special edition or low-volume model) AND web search gives a reliable production figure. For everyday or mass-produced cars, or if you cannot find a trustworthy figure, use null. Never guess or estimate it.
+"cool" rates how striking the photo would look as a phone wallpaper: an eye-catching car with great lighting, angle and composition scores high; blurry, dull, cluttered or badly cropped shots score low. Be a tough judge and use the full range.
+Performance figures are real too: horsepower (hp), 0-60 mph time in seconds and top speed in mph for the trim that best matches the photo (if the trim is unclear, use the most common one). Use web search and use null if you cannot find a figure.
+Prices are real: use web search to find current typical used prices (low to high, for the model and age you can see) and the current new starting price, all in ${CUR} for the viewer's market. Include 1 to 3 source pages you actually used, with https URLs. Never invent a price or URL; if you cannot find one, use null.`;
+
+let progT = null, prog = 0;
+function setProg(p) {
+  prog = p; $('pct').textContent = Math.round(p) + '%';
+  const n = Math.round(p / 5); [...$('pbar').children].forEach((c, i) => c.classList.toggle('on', i < n));
+}
+function startProg() {
+  const bar = $('pbar'); if (!bar.children.length) for (let i = 0; i < 20; i++) bar.appendChild(document.createElement('i'));
+  setProg(0); clearInterval(progT); progT = setInterval(() => setProg(prog + (94 - prog) * 0.035), 250);
+}
+function stopProg(done) { clearInterval(progT); if (done) setProg(100); }
+async function runScan() {
+  if (busy) return;
+  if (!sample) { showErr('Scanning needs Claude, which isn’t available here.'); return; }
+  const blob = await grab();
+  if (!blob) { showErr('Couldn’t read that photo. Try another.'); return; }
+  busy = true; showErr(''); $('shoot').disabled = true;
+  $('app').classList.add('scanning'); startProg(); setHint('Finding the car…'); $('app').classList.remove('result');
+  try {
+    let cars = null;
+    try { cars = await locateCars(blob); } catch (e) { if (['not_granted', 'rate_limited', 'images_unavailable', 'cancelled'].includes(e.code)) throw e; }
+    if (cars && cars.length === 0) { setHint('No vehicle found. Move closer and keep the whole car in frame.'); return; }
+    let box = cars ? cars[0] : null, scanBlob = blob;
+    if (cars && cars.length > 1) {
+      $('app').classList.remove('scanning'); stopProg(); setHint('Tap the car you want to scan');
+      box = await pickCar(cars);
+      if (!box) { setHint('Scan cancelled. Tap Scan another to try again.'); return; }
+      $('app').classList.add('scanning'); startProg();
+    }
+    if (box) { placeFrame(box); if (cars && cars.length > 1) scanBlob = await cropTo(blob, box); }
+    setHint('Scanning and checking real prices…');
+    const r = await sample.json(PROMPT, { images: [scanBlob], webSearch: true, cache: false });
+    if (!r || !r.vehicle) { setHint('No vehicle found. Move closer and keep the whole car in frame.'); }
+    else {
+      const item = {
+        id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ts: Date.now(),
+        make: r.make, model: r.model, rarity: r.rarity, cool: Number(r.cool) || 0, hp: r.hp, zeroToSixty: r.zeroToSixty, topSpeedMph: r.topSpeedMph, built: Number.isFinite(Number(r.built)) && Number(r.built) > 0 && Number(r.built) < 100000 ? Math.round(Number(r.built)) : null,
+        usedLow: r.usedLow, usedHigh: r.usedHigh, newFrom: r.newFrom, sources: Array.isArray(r.sources) ? r.sources.slice(0, 3) : [],
+        thumb: await thumb(scanBlob, 520) || undefined
+      };
+      saved.unshift(item); persist(); bumpToday(); renderAll();
+      const sb = $('sheetBody'); sb.textContent = ''; sb.append(buildCard(item)); $('sheetBody').scrollTop = 0; $('app').classList.add('result');
+    }
+  } catch (e) {
+    setHint('Tap the button to try again.');
+    const m = { no_key: 'Add your Anthropic API key first: Home, then the gear icon, then Settings.', network: 'No internet connection.', not_granted: 'Allow Claude for this page to scan vehicles.', rate_limited: 'Too many scans. Wait a moment and try again.', images_unavailable: 'Image scanning isn’t available for your account.', cancelled: '' };
+    showErr(m[e.code] ?? 'The scan failed. Try again with a clearer photo.');
+  } finally {
+    busy = false; $('shoot').disabled = false; stopProg(true); $('app').classList.remove('picking'); $('pickers').textContent = ''; pickResolve = null; $('app').classList.remove('scanning');
+  }
+}
+
+$('shoot').onclick = async () => {
+  if (busy) return;
+  if (usingStill && live) { clearStill(); return; }
+  if (live) {
+    const b = await grabVideo();
+    if (!b) { showErr('The camera isn’t ready yet. Try again in a second.'); return; }
+    showStill(URL.createObjectURL(b), true); return;
+  }
+  $('shot').click();
+};
+
+renderAll();
+</script>
+</body>
+</html>
